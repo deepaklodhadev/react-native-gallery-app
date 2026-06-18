@@ -38,7 +38,7 @@ export default function AlbumsScreen() {
   };
 
   const albumsList = useMemo((): AlbumData[] => {
-    if (Platform.OS !== 'web' && permissionStatus === 'granted' && deviceAlbums.length > 0) {
+    if (Platform.OS !== 'web' && permissionStatus === 'granted') {
       return deviceAlbums;
     }
 

@@ -55,7 +55,7 @@ export default function HomeScreen() {
   const [isWebLoadingMore, setIsWebLoadingMore] = useState(false);
 
   const activeMediaItems = useMemo(() => {
-    if (Platform.OS !== 'web' && permissionStatus === 'granted' && deviceMedia.length > 0) {
+    if (Platform.OS !== 'web' && permissionStatus === 'granted') {
       return deviceMedia;
     }
     return MOCK_MEDIA_ITEMS.slice(0, webLoadedCount);

@@ -24,7 +24,7 @@ export default function SettingsScreen() {
 
   const { deviceMedia, permissionStatus } = useDeviceMedia();
 
-  const totalCount = Platform.OS !== 'web' && permissionStatus === 'granted' && deviceMedia.length > 0
+  const totalCount = Platform.OS !== 'web' && permissionStatus === 'granted'
     ? deviceMedia.length
     : MOCK_MEDIA_ITEMS.length;
 
