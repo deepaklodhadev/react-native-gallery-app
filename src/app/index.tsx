@@ -1,5 +1,6 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { useLocalSearchParams } from 'expo-router';
+import { useDeviceMedia } from '@/hooks/use-device-media';
 import {
   StyleSheet,
   Text,
@@ -10,6 +11,7 @@ import {
   FlatList,
   Platform,
   useColorScheme,
+  ActivityIndicator,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Image } from 'expo-image';
@@ -32,6 +34,7 @@ export default function HomeScreen() {
     textSecondary: isDark ? '#AEAEB2' : '#8E8E93',
     inputBackground: isDark ? '#2C2C2E' : '#E5E5EA',
     border: isDark ? '#2C2C2E' : '#E5E5EA',
+    accent: '#007AFF',
   };
 
   const [searchQuery, setSearchQuery] = useState('');
@@ -39,6 +42,39 @@ export default function HomeScreen() {
   const [isExifVisible, setIsExifVisible] = useState(false);
   const [selectedItemForFullscreen, setSelectedItemForFullscreen] = useState<MediaItem | null>(null);
   const [isFullscreenVisible, setIsFullscreenVisible] = useState(false);
+
+  const { 
+    deviceMedia, 
+    permissionStatus, 
+    requestLibraryAccess, 
+    loadMorePhotos, 
+    isLoadingMore 
+  } = useDeviceMedia();
+
+  const [webLoadedCount, setWebLoadedCount] = useState(4);
+  const [isWebLoadingMore, setIsWebLoadingMore] = useState(false);
+
+  const activeMediaItems = useMemo(() => {
+    if (Platform.OS !== 'web' && permissionStatus === 'granted' && deviceMedia.length > 0) {
+      return deviceMedia;
+    }
+    return MOCK_MEDIA_ITEMS.slice(0, webLoadedCount);
+  }, [permissionStatus, deviceMedia, webLoadedCount]);
+
+  const handleLoadMore = () => {
+    if (Platform.OS === 'web') {
+      if (webLoadedCount >= MOCK_MEDIA_ITEMS.length || isWebLoadingMore) return;
+      setIsWebLoadingMore(true);
+      setTimeout(() => {
+        setWebLoadedCount((prev) => Math.min(prev + 2, MOCK_MEDIA_ITEMS.length));
+        setIsWebLoadingMore(false);
+      }, 800);
+    } else {
+      loadMorePhotos();
+    }
+  };
+
+  const showingSpinner = Platform.OS === 'web' ? isWebLoadingMore : isLoadingMore;
 
   const params = useLocalSearchParams<{ album?: string }>();
 
@@ -96,9 +132,9 @@ export default function HomeScreen() {
   // Filtration logic matching filename, location, album, camera, and dates
   const filteredMedia = useMemo(() => {
     const trimmedQuery = searchQuery.trim().toLowerCase();
-    if (!trimmedQuery) return MOCK_MEDIA_ITEMS;
+    if (!trimmedQuery) return activeMediaItems;
 
-    return MOCK_MEDIA_ITEMS.filter((item) => {
+    return activeMediaItems.filter((item) => {
       const filenameMatch = item.filename.toLowerCase().includes(trimmedQuery);
       const locationMatch = item.locationName.toLowerCase().includes(trimmedQuery);
       const albumMatch = item.album.toLowerCase().includes(trimmedQuery);
@@ -109,7 +145,7 @@ export default function HomeScreen() {
 
       return filenameMatch || locationMatch || albumMatch || cameraMatch || dateMatch;
     });
-  }, [searchQuery]);
+  }, [searchQuery, activeMediaItems]);
 
   // Open EXIF Sheet with Haptic Feedback
   const handleOpenExif = async (item: MediaItem) => {
@@ -219,6 +255,35 @@ export default function HomeScreen() {
           </ScrollView>
         </View>
 
+        {/* Permission Prompt Card */}
+        {Platform.OS !== 'web' && permissionStatus !== 'granted' && (
+          <View style={[styles.permissionCard, { backgroundColor: colors.cardBackground }]}>
+            <View style={styles.permissionIconWrapper}>
+              <Svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke={colors.accent} strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                <Path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                <Path d="M17 8l-5-5-5 5" />
+                <Path d="M12 3v12" />
+              </Svg>
+            </View>
+            <View style={styles.permissionTextCol}>
+              <Text style={[styles.permissionTitle, { color: colors.text }]}>Load Device Photos</Text>
+              <Text style={[styles.permissionDesc, { color: colors.textSecondary }]}>
+                Show your actual mobile photos in Aura Gallery instead of demo data.
+              </Text>
+            </View>
+            <Pressable
+              onPress={requestLibraryAccess}
+              style={({ pressed }) => [
+                styles.permissionButton,
+                { backgroundColor: colors.accent },
+                pressed && { opacity: 0.8 },
+              ]}
+            >
+              <Text style={styles.permissionButtonText}>Allow Access</Text>
+            </Pressable>
+          </View>
+        )}
+
         {/* Media Grid */}
         <FlatList
           data={filteredMedia}
@@ -227,6 +292,15 @@ export default function HomeScreen() {
           columnWrapperStyle={styles.gridRow}
           contentContainerStyle={styles.gridScrollContent}
           showsVerticalScrollIndicator={false}
+          onEndReached={handleLoadMore}
+          onEndReachedThreshold={0.4}
+          ListFooterComponent={
+            showingSpinner ? (
+              <View style={styles.footerLoader}>
+                <ActivityIndicator size="small" color={colors.accent} />
+              </View>
+            ) : null
+          }
           ListEmptyComponent={
             <View style={styles.emptyContainer}>
               <Svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke={colors.textSecondary} strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
@@ -433,5 +507,57 @@ const styles = StyleSheet.create({
     fontSize: 14,
     textAlign: 'center',
     fontWeight: '500',
+  },
+  permissionCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderRadius: 16,
+    padding: 16,
+    marginBottom: Spacing.three,
+    shadowColor: '#000000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.05,
+    shadowRadius: 6,
+    elevation: 3,
+    gap: 12,
+  },
+  permissionIconWrapper: {
+    width: 38,
+    height: 38,
+    borderRadius: 10,
+    backgroundColor: 'rgba(0, 122, 255, 0.12)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  permissionTextCol: {
+    flex: 1,
+    justifyContent: 'center',
+  },
+  permissionTitle: {
+    fontSize: 14,
+    fontWeight: '700',
+  },
+  permissionDesc: {
+    fontSize: 11,
+    lineHeight: 16,
+    marginTop: 2,
+    fontWeight: '500',
+  },
+  permissionButton: {
+    paddingVertical: 8,
+    paddingHorizontal: 12,
+    borderRadius: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  permissionButtonText: {
+    color: '#FFFFFF',
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  footerLoader: {
+    paddingVertical: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
 });

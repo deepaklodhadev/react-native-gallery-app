@@ -6,12 +6,14 @@ import {
   Pressable,
   FlatList,
   useColorScheme,
+  Platform,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
 import Svg, { Path } from 'react-native-svg';
 
+import { useDeviceMedia } from '@/hooks/use-device-media';
 import { MOCK_MEDIA_ITEMS } from '@/constants/mockData';
 import { Spacing, MaxContentWidth } from '@/constants/theme';
 
@@ -25,6 +27,8 @@ export default function AlbumsScreen() {
   const scheme = useColorScheme();
   const isDark = scheme === 'dark';
   const router = useRouter();
+  
+  const { deviceAlbums, permissionStatus } = useDeviceMedia();
 
   const colors = {
     background: isDark ? '#0F0F12' : '#F6F6F9',
@@ -33,8 +37,11 @@ export default function AlbumsScreen() {
     textSecondary: isDark ? '#AEAEB2' : '#8E8E93',
   };
 
-  // Group media items by album to calculate count and representative cover image
   const albumsList = useMemo((): AlbumData[] => {
+    if (Platform.OS !== 'web' && permissionStatus === 'granted' && deviceAlbums.length > 0) {
+      return deviceAlbums;
+    }
+
     const map: Record<string, { count: number; coverUri: string }> = {};
 
     MOCK_MEDIA_ITEMS.forEach((item) => {
@@ -52,7 +59,7 @@ export default function AlbumsScreen() {
       count: data.count,
       coverUri: data.coverUri,
     }));
-  }, []);
+  }, [permissionStatus, deviceAlbums]);
 
   const handleAlbumPress = (albumName: string) => {
     // Navigate back to the Photos tab and pass the album filter in the query params

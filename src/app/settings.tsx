@@ -15,10 +15,18 @@ import * as Haptics from 'expo-haptics';
 import Svg, { Path, Rect } from 'react-native-svg';
 
 import { Spacing, MaxContentWidth } from '@/constants/theme';
+import { useDeviceMedia } from '@/hooks/use-device-media';
+import { MOCK_MEDIA_ITEMS } from '@/constants/mockData';
 
 export default function SettingsScreen() {
   const systemScheme = useColorScheme();
   const isDark = systemScheme === 'dark';
+
+  const { deviceMedia, permissionStatus } = useDeviceMedia();
+
+  const totalCount = Platform.OS !== 'web' && permissionStatus === 'granted' && deviceMedia.length > 0
+    ? deviceMedia.length
+    : MOCK_MEDIA_ITEMS.length;
 
   const colors = {
     background: isDark ? '#0F0F12' : '#F6F6F9',
@@ -132,7 +140,7 @@ export default function SettingsScreen() {
               </View>
             </View>
             <Text style={[styles.storageSubText, { color: colors.textSecondary }]}>
-              Database stores 8 media frames with full EXIF hardware headers.
+              Database stores {totalCount} media frames with full EXIF hardware headers.
             </Text>
           </View>
 
