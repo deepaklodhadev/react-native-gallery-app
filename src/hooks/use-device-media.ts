@@ -11,6 +11,7 @@ export interface DeviceAlbumData {
 
 export function useDeviceMedia() {
   const [permissionResponse, requestPermission] = MediaLibrary.usePermissions();
+  const [localPermissionStatus, setLocalPermissionStatus] = useState<string>('undetermined');
   const [deviceMedia, setDeviceMedia] = useState<MediaItem[]>([]);
   const [deviceAlbums, setDeviceAlbums] = useState<DeviceAlbumData[]>([]);
   
@@ -174,30 +175,51 @@ export function useDeviceMedia() {
     }
   }, []);
 
-  // Fetch initial data on granted permission
+  // Sync local permission status with hook state
   useEffect(() => {
-    if (permissionResponse?.status === 'granted') {
-      const id = requestAnimationFrame(() => {
-        fetchDevicePhotos();
-        fetchDeviceAlbums();
-      });
-      return () => cancelAnimationFrame(id);
+    if (permissionResponse) {
+      setLocalPermissionStatus(permissionResponse.status);
     }
-  }, [permissionResponse?.status, fetchDevicePhotos, fetchDeviceAlbums]);
+  }, [permissionResponse]);
+
+  // Check permission on mount and trigger loading if already granted or limited
+  useEffect(() => {
+    let active = true;
+    async function checkCurrentPermission() {
+      try {
+        const res = await MediaLibrary.getPermissionsAsync();
+        if (active) {
+          setLocalPermissionStatus(res.status);
+          if ((res.status as string) === 'granted' || (res.status as string) === 'limited') {
+            fetchDevicePhotos();
+            fetchDeviceAlbums();
+          }
+        }
+      } catch (err) {
+        console.log('Error checking permissions asynchronously:', err);
+      }
+    }
+    checkCurrentPermission();
+    return () => {
+      active = false;
+    };
+  }, [fetchDevicePhotos, fetchDeviceAlbums]);
 
   const requestLibraryAccess = useCallback(async () => {
     const result = await requestPermission();
-    if (result.status === 'granted') {
+    setLocalPermissionStatus(result.status);
+    const hasAccess = (result.status as string) === 'granted' || (result.status as string) === 'limited';
+    if (hasAccess) {
       await fetchDevicePhotos();
       await fetchDeviceAlbums();
     }
-    return result.status === 'granted';
+    return hasAccess;
   }, [requestPermission, fetchDevicePhotos, fetchDeviceAlbums]);
 
   return {
     deviceMedia,
     deviceAlbums,
-    permissionStatus: permissionResponse?.status || 'undetermined',
+    permissionStatus: localPermissionStatus,
     isLoading,
     isLoadingMore,
     hasNextPage,

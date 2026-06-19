@@ -55,7 +55,8 @@ export default function HomeScreen() {
   const [isWebLoadingMore, setIsWebLoadingMore] = useState(false);
 
   const activeMediaItems = useMemo(() => {
-    if (Platform.OS !== 'web' && permissionStatus === 'granted') {
+    const hasAccess = permissionStatus === 'granted' || permissionStatus === 'limited';
+    if (Platform.OS !== 'web' && hasAccess) {
       return deviceMedia;
     }
     return MOCK_MEDIA_ITEMS.slice(0, webLoadedCount);
@@ -256,7 +257,7 @@ export default function HomeScreen() {
         </View>
 
         {/* Permission Prompt Card */}
-        {Platform.OS !== 'web' && permissionStatus !== 'granted' && (
+        {Platform.OS !== 'web' && permissionStatus !== 'granted' && permissionStatus !== 'limited' && (
           <View style={[styles.permissionCard, { backgroundColor: colors.cardBackground }]}>
             <View style={styles.permissionIconWrapper}>
               <Svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke={colors.accent} strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
